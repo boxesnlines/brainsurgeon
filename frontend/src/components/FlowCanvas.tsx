@@ -11,10 +11,15 @@ import "@xyflow/react/dist/style.css";
 
 import type { Status, TokenNode } from "../types";
 import { hasChildren } from "../tree";
-import { layoutTree } from "../layout";
+import { layoutTree, type Position } from "../layout";
 import { TokenNodeComponent, type TokenFlowNode } from "./TokenNodeComponent";
 
 const nodeTypes: NodeTypes = { token: TokenNodeComponent };
+
+// Rough half-width/height of a rendered .token-node, so centering targets
+// its middle rather than its top-left corner.
+const NODE_CENTER_X = 80;
+const NODE_CENTER_Y = 28;
 
 type FlowCanvasProps = {
   nodes: Record<string, TokenNode>;
@@ -23,12 +28,13 @@ type FlowCanvasProps = {
 };
 
 export function FlowCanvas({ nodes, status, onNodeClick }: FlowCanvasProps) {
-  const { fitView } = useReactFlow();
+  const { setCenter } = useReactFlow();
   const prevStatusRef = useRef(status);
 
-  const { flowNodes, flowEdges } = useMemo(() => {
+  const { flowNodes, flowEdges, rootPosition } = useMemo(() => {
     const nodeList = Object.values(nodes);
     const positions = layoutTree(nodes);
+    const root = nodeList.find((n) => n.parent_id === null);
 
     const flowNodes: TokenFlowNode[] = nodeList.map((n) => ({
       id: n.id,
@@ -57,17 +63,27 @@ export function FlowCanvas({ nodes, status, onNodeClick }: FlowCanvasProps) {
           : { stroke: "var(--edge-alt)", strokeWidth: 1, strokeDasharray: "4 3" },
       }));
 
-    return { flowNodes, flowEdges };
+    const rootPosition: Position | null = root ? (positions[root.id] ?? null) : null;
+
+    return { flowNodes, flowEdges, rootPosition };
   }, [nodes]);
 
-  // Recenter once the initial prompt-driven generation finishes, so the
-  // diagram doesn't end up scrolled off-screen after growing while hidden.
+  // Recenter on the first node once the initial prompt-driven generation
+  // finishes, so the (potentially very wide) diagram doesn't end up
+  // scrolled off-screen. Pans to a coordinate we computed ourselves rather
+  // than using fitView() (which fits bounds from React Flow's internal
+  // per-node measurements) — fitView proved unreliable on graphs this
+  // wide/short, landing on an arbitrary subset of nodes instead of
+  // fitting everything.
   useEffect(() => {
-    if (prevStatusRef.current === "generating" && status === "idle") {
-      fitView({ duration: 400, padding: 0.2 });
+    if (prevStatusRef.current === "generating" && status === "idle" && rootPosition) {
+      setCenter(rootPosition.x + NODE_CENTER_X, rootPosition.y + NODE_CENTER_Y, {
+        zoom: 1,
+        duration: 400,
+      });
     }
     prevStatusRef.current = status;
-  }, [status, fitView]);
+  }, [status, rootPosition, setCenter]);
 
   return (
     <div className="flow-canvas">
