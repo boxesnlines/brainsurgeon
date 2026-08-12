@@ -15,7 +15,9 @@ build installed *before* the rest of `requirements.txt` (see the comment in
 that file for the exact command — a bare `pip install torch` can silently
 resolve to a CPU-only wheel on Windows). Then `uvicorn main:app --reload`
 from `backend/` and `npm run dev` from `frontend/` (already has
-`node_modules`).
+`node_modules`) — or just run `dev.bat` from the repo root (double-click or
+`.\dev.bat`), which opens both in separate windows in one step. There's no
+root-level `package.json`; `npm` commands must run from inside `frontend/`.
 
 ## What this is
 
