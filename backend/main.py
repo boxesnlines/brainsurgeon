@@ -1,0 +1,49 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+
+from model import get_top_k_candidates, tokenizer
+
+app = FastAPI()
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+class ExpandRequest(BaseModel):
+    prefix_token_ids: list[int]
+    top_k: int = 5
+
+
+class Candidate(BaseModel):
+    token_id: int
+    token: str
+    prob: float
+    logprob: float
+
+
+class ExpandResponse(BaseModel):
+    candidates: list[Candidate]
+
+
+class TokenizeRequest(BaseModel):
+    prompt: str
+
+
+class TokenizeResponse(BaseModel):
+    token_ids: list[int]
+
+
+@app.post("/expand", response_model=ExpandResponse)
+def expand(request: ExpandRequest) -> ExpandResponse:
+    candidates = get_top_k_candidates(request.prefix_token_ids, request.top_k)
+    return ExpandResponse(candidates=candidates)
+
+
+@app.post("/tokenize", response_model=TokenizeResponse)
+def tokenize(request: TokenizeRequest) -> TokenizeResponse:
+    return TokenizeResponse(token_ids=tokenizer.encode(request.prompt))

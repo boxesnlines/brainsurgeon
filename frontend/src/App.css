@@ -1,0 +1,125 @@
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.app__header {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.prompt-form {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+}
+
+.prompt-form input[type="text"] {
+  flex: 1 1 260px;
+  min-width: 180px;
+  padding: 6px 10px;
+  font: inherit;
+  color: var(--text-h);
+  background: var(--node-bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.prompt-form label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.prompt-form input[type="number"] {
+  width: 56px;
+  padding: 6px 8px;
+  font: inherit;
+  color: var(--text-h);
+  background: var(--node-bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.prompt-form button {
+  padding: 7px 16px;
+  font: inherit;
+  color: #fff;
+  background: var(--accent);
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.prompt-form button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.app__error {
+  flex-basis: 100%;
+  color: var(--error);
+  font-size: 13px;
+  margin: 4px 0 0;
+}
+
+.app__canvas {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.flow-canvas {
+  width: 100%;
+  height: 100%;
+}
+
+.token-node {
+  --prob-pct: 0%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 110px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background:
+    linear-gradient(
+      to right,
+      color-mix(in srgb, var(--accent) 35%, transparent) var(--prob-pct),
+      var(--node-bg) var(--prob-pct)
+    );
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.token-node--on-path {
+  border-color: var(--node-on-path-border);
+  border-width: 2px;
+}
+
+.token-node--expanded {
+  opacity: 0.75;
+}
+
+.token-node__text {
+  font-family: var(--mono);
+  color: var(--text-h);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.token-node__prob {
+  color: var(--text);
+  flex-shrink: 0;
+}

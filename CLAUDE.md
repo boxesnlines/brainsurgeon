@@ -1,0 +1,104 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project status
+
+The v1 implementation described below exists and runs end-to-end (backend +
+frontend). [SPEC.md](SPEC.md) remains the source of truth for the API
+contract, node shape, and v1 scope — read it in full before making changes.
+This file summarizes the parts most relevant to day-to-day implementation
+decisions.
+
+To run it: `backend/` needs a gitignored `.venv` with a CUDA-enabled torch
+build installed *before* the rest of `requirements.txt` (see the comment in
+that file for the exact command — a bare `pip install torch` can silently
+resolve to a CPU-only wheel on Windows). Then `uvicorn main:app --reload`
+from `backend/` and `npm run dev` from `frontend/` (already has
+`node_modules`).
+
+## What this is
+
+A tool that visualizes token-by-token generation paths through a local LLM
+as a flow diagram: each generated token is a node, alternates the model
+considered but didn't pick branch off and can be explored. v1 covers only
+generation-path exploration — no internals/attention visualization, no
+weight editing (those are future phases, explicitly out of scope now).
+
+## Architecture
+
+Two services, cleanly separated by an HTTP API — no shared code between
+them:
+
+- **`backend/`** — Python, FastAPI. Loads a HuggingFace `transformers`
+  model locally (`gpt2`, `torch.float16`, CUDA) and serves next-token
+  predictions. **Stateless**: it does not track sessions, conversations, or
+  trees — every request carries full context.
+- **`frontend/`** — React + React Flow (`@xyflow/react`) for the node/edge
+  diagram, `dagre` for automatic left-to-right layout. **Owns the tree**:
+  the frontend holds the full tree in memory and sends a complete token id
+  prefix with every `/expand` call. This trades redundant compute (no
+  KV-cache reuse across calls — see SPEC.md "Performance notes") for a much
+  simpler backend. Don't add backend session state to fix this; it's a
+  deliberate v1 tradeoff.
+
+The API base URL must be a config value on the frontend, not hardcoded —
+the backend is expected to eventually run off-localhost (e.g. tunneled),
+even though that support isn't built in v1.
+
+## Backend API contract
+
+One primitive endpoint; the frontend orchestrates everything else
+(initial generation, branch expansion) by calling it repeatedly.
+
+`POST /expand` — given `prefix_token_ids` + `top_k`, run one forward pass
+and return the top-k next-token candidates (`token_id`, decoded `token`,
+`prob`, `logprob`).
+
+- Decode candidate tokens with `tokenizer.decode([token_id])`, not
+  `convert_ids_to_tokens` — this cleanly handles GPT-2 BPE's `Ġ`
+  leading-space marker. Always keep `token_id` in the payload (needed for
+  future fine-tuning work).
+- CORS must be enabled (`CORSMiddleware`) since frontend/backend run on
+  different origins in dev.
+- A `/tokenize` helper or a `/generate/start` convenience endpoint
+  (prompt text → tokenize + first `/expand`) is optional/implementer's
+  choice — keep it thin either way.
+
+## Frontend data model
+
+`TokenNode`: `id` (`${parentId}_${token_id}`), `token`, `token_id`,
+`prob`, `logprob`, `parent_id`, `on_path` (true if on the currently
+selected/main sequence), `depth`.
+
+- Initial generation: repeatedly call `/expand` with the growing prefix;
+  the top candidate becomes the next path node (`on_path: true`), the
+  full candidate list is stored as that node's sibling alternates.
+- Branch click: walk up from the clicked node's parent collecting the
+  `token_id` chain, append the clicked node's own id, call `/expand` with
+  that prefix. This reveals one level of new children — do not
+  auto-continue generation past that without an explicit user action (see
+  Open questions #3 in SPEC.md).
+- Full-tree re-render on every change is fine at this scale; no need for
+  incremental patching.
+
+## Conventions / decisions already made
+
+Where SPEC.md left an "open question," it also names the recommended
+default — use these unless told otherwise, and flag any deviation back to
+the user rather than silently picking something else:
+
+- Sampling: greedy (argmax) for the main path, not temperature/top-p.
+- `top_k`: default 5, but an easily-adjustable constant/parameter.
+- Branch click reveals one level only; further expansion needs another
+  explicit user action.
+- `max_new_tokens`: modest default (30–50), user-configurable in the UI.
+- Layout: `dagre` first; only reach for `elkjs` if layout quality proves
+  inadequate.
+
+## Explicitly out of scope for v1
+
+Don't build these even if adjacent work makes them tempting: Colab
+hosting/tunneling, instruction-tuned/larger models or chat templates,
+KV-cache optimization across `/expand` calls, multi-user sessions/auth,
+any server-side or disk persistence of the tree.

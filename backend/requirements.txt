@@ -1,0 +1,7 @@
+fastapi
+uvicorn[standard]
+transformers
+# torch: install separately with a CUDA-enabled wheel BEFORE this file, e.g.:
+#   pip install torch --index-url https://download.pytorch.org/whl/cu126
+# (a bare `pip install torch` here would silently resolve to a CPU-only build on Windows)
+accelerate
