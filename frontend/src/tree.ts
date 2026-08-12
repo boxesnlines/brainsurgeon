@@ -4,13 +4,13 @@ export function childId(parentId: string | null, tokenId: number): string {
   return `${parentId ?? "root"}_${tokenId}`;
 }
 
-// Prefix (prompt tokens + ancestor chain) needed to run /expand from this
-// node, i.e. to reveal its children. Pass null to get the prefix for the
-// tree root (the raw prompt).
+// Prefix (token ids from the tree root down through this node) needed to
+// run /expand from here, i.e. to reveal this node's children. The prompt
+// itself is represented as the first nodes in the chain (kind: "prompt"),
+// so walking parent_id all the way to the root naturally reconstructs it.
 export function getPrefixTokenIds(
   nodeId: string | null,
   nodes: Record<string, TokenNode>,
-  promptTokenIds: number[],
 ): number[] {
   const chain: number[] = [];
   let current = nodeId;
@@ -19,7 +19,7 @@ export function getPrefixTokenIds(
     chain.unshift(node.token_id);
     current = node.parent_id;
   }
-  return [...promptTokenIds, ...chain];
+  return chain;
 }
 
 export function hasChildren(

@@ -111,10 +111,16 @@
   opacity: 0.75;
 }
 
+.token-node--prompt {
+  background: var(--node-prompt-bg);
+  border-color: var(--node-prompt-border);
+  cursor: default;
+}
+
 .token-node__text {
   font-family: var(--mono);
   color: var(--text-h);
-  white-space: nowrap;
+  white-space: pre;
   overflow: hidden;
   text-overflow: ellipsis;
 }

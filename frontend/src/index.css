@@ -8,6 +8,8 @@
   --edge-alt: #c9c7ce;
   --node-bg: #f4f3ec;
   --node-on-path-border: #aa3bff;
+  --node-prompt-bg: #dbe9fb;
+  --node-prompt-border: #5b8fd6;
   --error: #c0392b;
 
   --sans: system-ui, "Segoe UI", Roboto, sans-serif;
@@ -34,6 +36,8 @@
     --edge-alt: #3a3c47;
     --node-bg: #1f2028;
     --node-on-path-border: #c084fc;
+    --node-prompt-bg: #1c2c40;
+    --node-prompt-border: #4d7ab0;
     --error: #e57373;
   }
 }

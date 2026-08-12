@@ -36,6 +36,7 @@ class TokenizeRequest(BaseModel):
 
 class TokenizeResponse(BaseModel):
     token_ids: list[int]
+    tokens: list[str]
 
 
 @app.post("/expand", response_model=ExpandResponse)
@@ -46,4 +47,6 @@ def expand(request: ExpandRequest) -> ExpandResponse:
 
 @app.post("/tokenize", response_model=TokenizeResponse)
 def tokenize(request: TokenizeRequest) -> TokenizeResponse:
-    return TokenizeResponse(token_ids=tokenizer.encode(request.prompt))
+    token_ids = tokenizer.encode(request.prompt)
+    tokens = [tokenizer.decode([token_id]) for token_id in token_ids]
+    return TokenizeResponse(token_ids=token_ids, tokens=tokens)

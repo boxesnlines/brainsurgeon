@@ -35,7 +35,9 @@ them:
   predictions. **Stateless**: it does not track sessions, conversations, or
   trees — every request carries full context.
 - **`frontend/`** — React + React Flow (`@xyflow/react`) for the node/edge
-  diagram, `dagre` for automatic left-to-right layout. **Owns the tree**:
+  diagram, with a small custom layout (`src/layout.ts`, no dagre/elkjs) that
+  keeps the prompt + greedily-chosen path on one straight horizontal row and
+  stacks alternates below the node they branch from. **Owns the tree**:
   the frontend holds the full tree in memory and sends a complete token id
   prefix with every `/expand` call. This trades redundant compute (no
   KV-cache reuse across calls — see SPEC.md "Performance notes") for a much
@@ -61,19 +63,32 @@ and return the top-k next-token candidates (`token_id`, decoded `token`,
   future fine-tuning work).
 - CORS must be enabled (`CORSMiddleware`) since frontend/backend run on
   different origins in dev.
-- A `/tokenize` helper or a `/generate/start` convenience endpoint
-  (prompt text → tokenize + first `/expand`) is optional/implementer's
-  choice — keep it thin either way.
+- `POST /tokenize` — implemented as the thin convenience endpoint SPEC.md
+  left optional. Returns both `token_ids` and their individually-decoded
+  `tokens` (each via `tokenizer.decode([token_id])`, same rule as
+  `/expand`), since the frontend renders the prompt itself as tree nodes
+  and needs display text per prompt token.
 
 ## Frontend data model
 
-`TokenNode`: `id` (`${parentId}_${token_id}`), `token`, `token_id`,
-`prob`, `logprob`, `parent_id`, `on_path` (true if on the currently
-selected/main sequence), `depth`.
+`TokenNode`: `id` (`${parentId}_${token_id}`, or `prompt_${i}` for prompt
+tokens), `token`, `token_id`, `prob`, `logprob`, `parent_id`, `on_path`
+(true if on the currently selected/main sequence), `depth`, `kind`
+(`"prompt" | "generated"`).
 
+- The prompt itself is represented as a chain of `kind: "prompt"` nodes
+  (`parent_id` links them in sequence, first one's `parent_id` is `null`),
+  so the tree's root is always a prompt node and `getPrefixTokenIds` can
+  reconstruct the full prefix by walking `parent_id` alone — no separate
+  prompt-token-ids side channel. Prompt nodes aren't interactive (`App.tsx`'s
+  click handler ignores anything but `kind: "generated"`) and render with
+  distinct styling; they don't have real `prob`/`logprob` (placeholder
+  `prob: 1, logprob: 0`).
 - Initial generation: repeatedly call `/expand` with the growing prefix;
   the top candidate becomes the next path node (`on_path: true`), the
   full candidate list is stored as that node's sibling alternates.
+  Generated nodes' `depth` is offset by the prompt's length, so prompt and
+  generated columns share one contiguous x-axis in the layout.
 - Branch click: walk up from the clicked node's parent collecting the
   `token_id` chain, append the clicked node's own id, call `/expand` with
   that prefix. This reveals one level of new children — do not
@@ -93,8 +108,11 @@ the user rather than silently picking something else:
 - Branch click reveals one level only; further expansion needs another
   explicit user action.
 - `max_new_tokens`: modest default (30–50), user-configurable in the UI.
-- Layout: `dagre` first; only reach for `elkjs` if layout quality proves
-  inadequate.
+- Layout: SPEC.md recommended `dagre` first, `elkjs` only if inadequate;
+  in practice generic dagre couldn't hold the main path to a straight row,
+  so `src/layout.ts` is a small bespoke column/row layout instead (no
+  external layout library). Revisit only if the tree shape gets much less
+  regular than "one spine + shallow alternate branches."
 
 ## Explicitly out of scope for v1
 

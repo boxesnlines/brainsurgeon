@@ -1,3 +1,5 @@
+export type Status = "idle" | "generating" | "expanding" | "error";
+
 export type TokenNode = {
   id: string;
   token: string;
@@ -7,4 +9,5 @@ export type TokenNode = {
   parent_id: string | null;
   on_path: boolean;
   depth: number;
+  kind: "prompt" | "generated";
 };

@@ -6,9 +6,7 @@ import { expand, tokenize } from "./api";
 import { EOS_TOKEN_ID } from "./config";
 import { FlowCanvas } from "./components/FlowCanvas";
 import { childId, getPrefixTokenIds, hasChildren } from "./tree";
-import type { TokenNode } from "./types";
-
-type Status = "idle" | "generating" | "expanding" | "error";
+import type { Status, TokenNode } from "./types";
 
 const DEFAULT_TOP_K = 5;
 const DEFAULT_MAX_NEW_TOKENS = 40;
@@ -18,7 +16,6 @@ function App() {
   const [topK, setTopK] = useState(DEFAULT_TOP_K);
   const [maxNewTokens, setMaxNewTokens] = useState(DEFAULT_MAX_NEW_TOKENS);
 
-  const [promptTokenIds, setPromptTokenIds] = useState<number[] | null>(null);
   const [nodes, setNodes] = useState<Record<string, TokenNode>>({});
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -32,14 +29,32 @@ function App() {
     setStatus("generating");
     setError(null);
     setNodes({});
-    setPromptTokenIds(null);
 
     try {
-      const promptIds = await tokenize(prompt);
-      setPromptTokenIds(promptIds);
+      const { token_ids, tokens } = await tokenize(prompt);
 
-      let parentId: string | null = null;
-      let prefix = [...promptIds];
+      const promptNodes: TokenNode[] = token_ids.map((tokenId, i) => ({
+        id: `prompt_${i}`,
+        token: tokens[i],
+        token_id: tokenId,
+        prob: 1,
+        logprob: 0,
+        parent_id: i === 0 ? null : `prompt_${i - 1}`,
+        on_path: true,
+        depth: i,
+        kind: "prompt",
+      }));
+
+      setNodes(() => {
+        const next: Record<string, TokenNode> = {};
+        for (const n of promptNodes) next[n.id] = n;
+        return next;
+      });
+
+      let parentId: string | null =
+        promptNodes.length > 0 ? promptNodes[promptNodes.length - 1].id : null;
+      let prefix = [...token_ids];
+      const baseDepth = promptNodes.length;
 
       for (let i = 0; i < maxNewTokens; i++) {
         const candidates = await expand(prefix, topK);
@@ -53,7 +68,8 @@ function App() {
           logprob: c.logprob,
           parent_id: parentId,
           on_path: idx === 0,
-          depth: i,
+          depth: baseDepth + i,
+          kind: "generated",
         }));
 
         setNodes((prev) => {
@@ -77,15 +93,16 @@ function App() {
   }
 
   async function handleNodeClick(nodeId: string) {
-    if (busy || promptTokenIds === null) return;
+    if (busy) return;
+    const node = nodes[nodeId];
+    if (!node || node.kind !== "generated") return; // prompt tokens aren't interactable
     if (hasChildren(nodeId, nodes)) return; // already revealed
 
     setStatus("expanding");
     setError(null);
 
     try {
-      const parentNode = nodes[nodeId];
-      const prefix = getPrefixTokenIds(nodeId, nodes, promptTokenIds);
+      const prefix = getPrefixTokenIds(nodeId, nodes);
       const candidates = await expand(prefix, topK);
 
       setNodes((prev) => {
@@ -100,7 +117,8 @@ function App() {
             logprob: c.logprob,
             parent_id: nodeId,
             on_path: false,
-            depth: parentNode.depth + 1,
+            depth: node.depth + 1,
+            kind: "generated",
           };
         }
         return next;
@@ -156,7 +174,7 @@ function App() {
 
       <main className="app__canvas">
         <ReactFlowProvider>
-          <FlowCanvas nodes={nodes} onNodeClick={handleNodeClick} />
+          <FlowCanvas nodes={nodes} status={status} onNodeClick={handleNodeClick} />
         </ReactFlowProvider>
       </main>
     </div>

@@ -23,7 +23,12 @@ export async function expand(
   return data.candidates;
 }
 
-export async function tokenize(prompt: string): Promise<number[]> {
+export type Tokenization = {
+  token_ids: number[];
+  tokens: string[];
+};
+
+export async function tokenize(prompt: string): Promise<Tokenization> {
   const res = await fetch(`${API_BASE_URL}/tokenize`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -32,6 +37,5 @@ export async function tokenize(prompt: string): Promise<number[]> {
   if (!res.ok) {
     throw new Error(`/tokenize failed: ${res.status} ${res.statusText}`);
   }
-  const data = await res.json();
-  return data.token_ids;
+  return res.json();
 }
