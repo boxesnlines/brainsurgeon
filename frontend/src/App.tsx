@@ -174,7 +174,7 @@ function App() {
 
       <main className="app__canvas">
         <ReactFlowProvider>
-          <FlowCanvas nodes={nodes} status={status} onNodeClick={handleNodeClick} />
+          <FlowCanvas nodes={nodes} onNodeClick={handleNodeClick} />
         </ReactFlowProvider>
       </main>
     </div>
