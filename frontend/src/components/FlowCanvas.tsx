@@ -77,6 +77,7 @@ export function FlowCanvas({ nodes, status, onNodeClick }: FlowCanvasProps) {
         nodeTypes={nodeTypes}
         onNodeClick={(_, node) => onNodeClick(node.id)}
         proOptions={{ hideAttribution: true }}
+        minZoom={0.02}
       >
         <Background />
         <Controls />
