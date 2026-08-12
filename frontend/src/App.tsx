@@ -45,11 +45,11 @@ function App() {
         kind: "prompt",
       }));
 
-      setNodes(() => {
-        const next: Record<string, TokenNode> = {};
-        for (const n of promptNodes) next[n.id] = n;
-        return next;
-      });
+      // Accumulate locally and commit to state once the full response is
+      // in, rather than one setNodes per token — avoids feeding React Flow
+      // dozens of rapid-fire prop updates while generation is in flight.
+      const allNodes: Record<string, TokenNode> = {};
+      for (const n of promptNodes) allNodes[n.id] = n;
 
       let parentId: string | null =
         promptNodes.length > 0 ? promptNodes[promptNodes.length - 1].id : null;
@@ -72,11 +72,7 @@ function App() {
           kind: "generated",
         }));
 
-        setNodes((prev) => {
-          const next = { ...prev };
-          for (const n of levelNodes) next[n.id] = n;
-          return next;
-        });
+        for (const n of levelNodes) allNodes[n.id] = n;
 
         const chosen = levelNodes[0];
         parentId = chosen.id;
@@ -85,6 +81,7 @@ function App() {
         if (chosen.token_id === EOS_TOKEN_ID) break;
       }
 
+      setNodes(allNodes);
       setStatus("idle");
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
