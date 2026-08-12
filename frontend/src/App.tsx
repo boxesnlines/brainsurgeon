@@ -170,6 +170,12 @@ function App() {
       </header>
 
       <main className="app__canvas">
+        {status === "generating" && (
+          <div className="loading-overlay">
+            <div className="spinner" />
+            <p>Generating response…</p>
+          </div>
+        )}
         <ReactFlowProvider>
           <FlowCanvas nodes={nodes} onNodeClick={handleNodeClick} />
         </ReactFlowProvider>
