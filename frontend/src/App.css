@@ -85,6 +85,61 @@
   margin: 4px 0 0;
 }
 
+.mode-toggle {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.mode-toggle__option {
+  padding: 6px 14px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.mode-toggle__option--active {
+  color: #fff;
+  background: var(--accent);
+}
+
+.mode-toggle__option:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.mode-transition-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: #000;
+  pointer-events: none;
+  animation: mode-flash 600ms ease-in-out;
+}
+
+/* Keep duration in sync with MODE_TRANSITION_MS in App.tsx. */
+@keyframes mode-flash {
+  0% {
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
 .app__canvas {
   flex: 1 1 auto;
   min-height: 0;

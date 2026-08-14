@@ -33,6 +33,20 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* X-Ray / Surgery mode theming — retargets the same accent variables the
+   spinner, on-path nodes/edges, and mode toggle already key off. */
+[data-mode="xray"] {
+  --accent: var(--brand-blue);
+  --edge-on-path: var(--brand-blue);
+  --node-on-path-border: var(--brand-blue);
+}
+
+[data-mode="surgery"] {
+  --accent: var(--brand-red);
+  --edge-on-path: var(--brand-red);
+  --node-on-path-border: var(--brand-red);
+}
+
 * {
   box-sizing: border-box;
 }

@@ -99,6 +99,31 @@ tokens), `token`, `token_id`, `prob`, `logprob`, `parent_id`, `on_path`
 - Full-tree re-render on every change is fine at this scale; no need for
   incremental patching.
 
+## UI modes
+
+The app has two modes (`Mode` in `src/types.ts`, state lives in `App.tsx`):
+"X-Ray" (inspect only — current/default, blue theme) and "Surgery" (will
+eventually enable fine-tuning; functionally identical to X-Ray for now,
+red theme). Toggled via `ModeToggle` in the header.
+
+- Theming is driven entirely by CSS: `data-mode={mode}` on the root `.app`
+  div, with `[data-mode="xray"|"surgery"]` rules in `index.css` retargeting
+  `--accent`/`--edge-on-path`/`--node-on-path-border` to
+  `--brand-blue`/`--brand-red`. Every mode-colored element (spinner,
+  on-path node border, on-path edge stroke, toggle's active pill) already
+  keys off those variable names — don't hardcode colors per-mode in
+  components, just make sure new mode-sensitive UI reads the same
+  variables instead of introducing parallel ones.
+- Switching mode triggers a brief full-screen black flash
+  (`.mode-transition-overlay`, `MODE_TRANSITION_MS` in `App.tsx`, kept in
+  sync with the `mode-flash` keyframe duration in `App.css`) — the mode
+  state (and thus the new theme) is already applied underneath before the
+  flash fades out, so it reads as a reveal, not a jump-cut.
+- `canAccessSurgeryMode` in `App.tsx` is the deliberate seam for future
+  paid-tier gating (see SPEC.md Phase 3) — currently hardcoded `true`.
+  Don't build actual auth/paywall UI until asked; when it's time, that's
+  the one line to change.
+
 ## Conventions / decisions already made
 
 Where SPEC.md left an "open question," it also names the recommended

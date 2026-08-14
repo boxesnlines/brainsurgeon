@@ -1,15 +1,18 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ReactFlowProvider } from "@xyflow/react";
 
 import "./App.css";
 import { expand, tokenize } from "./api";
 import { EOS_TOKEN_ID } from "./config";
 import { FlowCanvas } from "./components/FlowCanvas";
+import { ModeToggle } from "./components/ModeToggle";
 import { childId, getPrefixTokenIds, hasChildren } from "./tree";
-import type { Status, TokenNode } from "./types";
+import type { Mode, Status, TokenNode } from "./types";
 
 const DEFAULT_TOP_K = 5;
 const DEFAULT_MAX_NEW_TOKENS = 40;
+// Keep in sync with the `mode-flash` animation duration in App.css.
+const MODE_TRANSITION_MS = 600;
 
 function App() {
   const [prompt, setPrompt] = useState("The cat sat");
@@ -19,6 +22,30 @@ function App() {
   const [nodes, setNodes] = useState<Record<string, TokenNode>>({});
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState<string | null>(null);
+
+  const [mode, setMode] = useState<Mode>("xray");
+  const [transitioning, setTransitioning] = useState(false);
+  const prevModeRef = useRef(mode);
+
+  useEffect(() => {
+    if (prevModeRef.current === mode) return; // initial mount, no flash
+    prevModeRef.current = mode;
+
+    setTransitioning(true);
+    const timer = setTimeout(() => setTransitioning(false), MODE_TRANSITION_MS);
+    return () => clearTimeout(timer);
+  }, [mode]);
+
+  // Seam for future paid-tier gating (SPEC.md Phase 3): flip this to a real
+  // entitlement check when Surgery mode's fine-tuning features ship. Every
+  // mode switch already funnels through handleModeChange, so this is the
+  // only line that needs to change.
+  const canAccessSurgeryMode = true;
+
+  function handleModeChange(next: Mode) {
+    if (next === "surgery" && !canAccessSurgeryMode) return;
+    setMode(next);
+  }
 
   const busy = status === "generating" || status === "expanding";
 
@@ -129,7 +156,7 @@ function App() {
   }
 
   return (
-    <div className="app">
+    <div className="app" data-mode={mode}>
       <header className="app__header">
         <div className="app__brand">
           <img src="/logo.svg" alt="Boxes'n'Lines" className="app__logo" />
@@ -169,6 +196,7 @@ function App() {
             {status === "generating" ? "Generating…" : "Generate"}
           </button>
         </form>
+        <ModeToggle mode={mode} onChange={handleModeChange} disabled={busy} />
         {error && <p className="app__error">{error}</p>}
       </header>
 
@@ -183,6 +211,7 @@ function App() {
           <FlowCanvas nodes={nodes} onNodeClick={handleNodeClick} />
         </ReactFlowProvider>
       </main>
+      {transitioning && <div className="mode-transition-overlay" />}
     </div>
   );
 }
