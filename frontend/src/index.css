@@ -1,45 +1,36 @@
 :root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --accent: #aa3bff;
-  --edge-on-path: #aa3bff;
-  --edge-alt: #c9c7ce;
-  --node-bg: #f4f3ec;
-  --node-on-path-border: #aa3bff;
-  --node-prompt-bg: #dbe9fb;
-  --node-prompt-border: #5b8fd6;
-  --error: #c0392b;
+  --text: #9ca3af;
+  --text-h: #f3f4f6;
+  --bg: #16171d;
+  --border: #2e303a;
+  --accent: #c084fc;
+  --edge-on-path: #c084fc;
+  --edge-alt: #3a3c47;
+  --node-bg: #1f2028;
+  --node-on-path-border: #c084fc;
+  --node-prompt-bg: #1c2c40;
+  --node-prompt-border: #4d7ab0;
+  --error: #e57373;
+
+  /* Boxes'n'Lines brand palette */
+  --brand-green: #008a00;
+  --brand-blue: #1ba1e2;
+  --brand-purple: #6a00ff;
+  --brand-red: #e51400;
+  --brand-orange: #f0a30a;
+  --brand-yellow: #e3c800;
 
   --sans: system-ui, "Segoe UI", Roboto, sans-serif;
   --mono: ui-monospace, Consolas, monospace;
 
   font: 15px/145% var(--sans);
-  color-scheme: light dark;
+  color-scheme: dark;
   color: var(--text);
   background: var(--bg);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --accent: #c084fc;
-    --edge-on-path: #c084fc;
-    --edge-alt: #3a3c47;
-    --node-bg: #1f2028;
-    --node-on-path-border: #c084fc;
-    --node-prompt-bg: #1c2c40;
-    --node-prompt-border: #4d7ab0;
-    --error: #e57373;
-  }
 }
 
 * {

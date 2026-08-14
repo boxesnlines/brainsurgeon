@@ -9,8 +9,21 @@
   align-items: center;
   gap: 24px;
   padding: 12px 20px;
+  background: var(--node-bg);
   border-bottom: 1px solid var(--border);
   flex-wrap: wrap;
+}
+
+.app__brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.app__logo {
+  height: 28px;
+  width: auto;
+  display: block;
 }
 
 .prompt-form {
@@ -27,7 +40,7 @@
   padding: 6px 10px;
   font: inherit;
   color: var(--text-h);
-  background: var(--node-bg);
+  background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 4px;
 }
@@ -45,7 +58,7 @@
   padding: 6px 8px;
   font: inherit;
   color: var(--text-h);
-  background: var(--node-bg);
+  background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 4px;
 }
@@ -54,7 +67,7 @@
   padding: 7px 16px;
   font: inherit;
   color: #fff;
-  background: var(--accent);
+  background: var(--brand-green);
   border: none;
   border-radius: 4px;
   cursor: pointer;
@@ -67,7 +80,7 @@
 
 .app__error {
   flex-basis: 100%;
-  color: var(--error);
+  color: var(--brand-red);
   font-size: 13px;
   margin: 4px 0 0;
 }

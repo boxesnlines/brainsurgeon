@@ -131,7 +131,10 @@ function App() {
   return (
     <div className="app">
       <header className="app__header">
-        <h1>BrainSurgeon</h1>
+        <div className="app__brand">
+          <img src="/logo.svg" alt="Boxes'n'Lines" className="app__logo" />
+          <h1>BrainSurgeon</h1>
+        </div>
         <form className="prompt-form" onSubmit={handleSubmit}>
           <input
             type="text"
