@@ -75,7 +75,8 @@ and return the top-k next-token candidates (`token_id`, decoded `token`,
 
 `TokenNode`: `id` (`${parentId}_${token_id}`, or `prompt_${i}` for prompt
 tokens), `token`, `token_id`, `prob`, `logprob`, `parent_id`, `on_path`
-(true if on the currently selected/main sequence), `depth`, `kind`
+(baked in at creation — true if this was the strategy's chosen candidate
+at generation time; never mutated afterward), `depth`, `kind`
 (`"prompt" | "generated"`).
 
 - The prompt itself is represented as a chain of `kind: "prompt"` nodes
@@ -87,15 +88,46 @@ tokens), `token`, `token_id`, `prob`, `logprob`, `parent_id`, `on_path`
   distinct styling; they don't have real `prob`/`logprob` (placeholder
   `prob: 1, logprob: 0`).
 - Initial generation: repeatedly call `/expand` with the growing prefix;
-  the top candidate becomes the next path node (`on_path: true`), the
-  full candidate list is stored as that node's sibling alternates.
-  Generated nodes' `depth` is offset by the prompt's length, so prompt and
-  generated columns share one contiguous x-axis in the layout.
-- Branch click: walk up from the clicked node's parent collecting the
-  `token_id` chain, append the clicked node's own id, call `/expand` with
-  that prefix. This reveals one level of new children — do not
-  auto-continue generation past that without an explicit user action (see
-  Open questions #3 in SPEC.md).
+  `chooseCandidateIndex` (see decoding strategy convention below) decides
+  which candidate becomes the next path node (`on_path: true`), the full
+  candidate list is stored as that node's sibling alternates. Generated
+  nodes' `depth` is offset by the prompt's length, so prompt and generated
+  columns share one contiguous x-axis in the layout.
+- **Selected path** (`selectedTipId` in `App.tsx`) is a separate, mutable
+  concept from the baked `on_path` flag — it's the id of whichever node is
+  currently the tip of the "chosen" path, defaulting to the tip of the
+  initial generation walk. `getPathNodeIds(selectedTipId, nodes)` (in
+  `tree.ts`) derives the full active path by walking `parent_id`; this is
+  the seam Surgery mode will read from (`getPrefixTokenIds(selectedTipId,
+  nodes)` gives that path's token id sequence). Don't be tempted to make
+  clicking a node mutate stored `on_path` flags directly — keeping the
+  baked flag immutable and deriving the active path separately is what
+  lets a user click back onto the original generation's path and get it
+  highlighted correctly again, with no history-tracking needed.
+- Branch click (`handleNodeClick`): always calls `setSelectedTipId(nodeId)`
+  immediately, making the clicked node the new path tip — whether or not
+  it already has children. Only if it doesn't (`hasChildren` false) does
+  it also walk the prefix and call `/expand` to reveal one level of new
+  children; already-expanded nodes (including the original path's own
+  nodes) just get reselected with no extra fetch. Do not auto-continue
+  generation past a freshly revealed level without another explicit user
+  action (see Open questions #3 in SPEC.md).
+- `FlowCanvas.tsx` derives three render states per generated node by
+  comparing the baked `on_path` flag against `selectedTipId`'s current
+  path (`isSelected` / `isSuperseded = !isSelected && node.on_path` /
+  plain alternate) — see its top-of-file comments for exactly how. It also
+  filters which nodes render at all via `tree.ts`'s `isVisibleNode`: a
+  node stays visible if it's a prompt, on the currently selected path,
+  part of the original generated spine (kept as a full grayed-out trace no
+  matter how deep once superseded — this is deliberate, not a bug), or a
+  live alternative branching directly off the currently selected path.
+  Alternatives hanging off an abandoned branch are hidden until that
+  branch is reselected. Positions are intentionally decoupled from
+  selection: `layoutTree` still runs on each node's baked `on_path` (only
+  the visibility-filtered node set changes), so clicking a node recolors
+  it in place rather than reshuffling the diagram around it — the spine
+  stays pinned to the original generated walk regardless of what's
+  currently selected.
 - Full-tree re-render on every change is fine at this scale; no need for
   incremental patching.
 

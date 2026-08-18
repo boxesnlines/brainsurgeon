@@ -7,6 +7,7 @@ export type TokenNodeData = {
   prob: number;
   logprob: number;
   on_path: boolean;
+  superseded: boolean;
   hasChildren: boolean;
   kind: "prompt" | "generated";
 };
@@ -21,7 +22,7 @@ function formatToken(token: string): string {
 }
 
 export function TokenNodeComponent({ data }: NodeProps<TokenFlowNode>) {
-  const { token, token_id, prob, logprob, on_path, hasChildren, kind } = data;
+  const { token, token_id, prob, logprob, on_path, superseded, hasChildren, kind } = data;
   const isPrompt = kind === "prompt";
   const intensity = Math.round(prob * 100);
 
@@ -31,7 +32,7 @@ export function TokenNodeComponent({ data }: NodeProps<TokenFlowNode>) {
 
   return (
     <div
-      className={`token-node${isPrompt ? " token-node--prompt" : ""}${on_path ? " token-node--on-path" : ""}${hasChildren ? " token-node--expanded" : ""}`}
+      className={`token-node${isPrompt ? " token-node--prompt" : ""}${on_path ? " token-node--on-path" : ""}${superseded ? " token-node--superseded" : ""}${hasChildren ? " token-node--expanded" : ""}`}
       style={{ "--prob-pct": `${intensity}%` } as CSSProperties}
       title={title}
     >

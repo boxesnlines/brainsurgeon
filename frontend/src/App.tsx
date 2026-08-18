@@ -30,6 +30,12 @@ function App() {
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState<string | null>(null);
 
+  // Tip of the currently selected/"chosen" path — defaults to the
+  // generation loop's own walk, but a user can reroute it by clicking any
+  // node. This is the seam Surgery mode will read from: the full path is
+  // just getPrefixTokenIds(selectedTipId, nodes).
+  const [selectedTipId, setSelectedTipId] = useState<string | null>(null);
+
   const [mode, setMode] = useState<Mode>("xray");
   const [transitioning, setTransitioning] = useState(false);
   const swapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -71,6 +77,7 @@ function App() {
     setStatus("generating");
     setError(null);
     setNodes({});
+    setSelectedTipId(null);
 
     try {
       const { token_ids, tokens } = await tokenize(prompt);
@@ -126,6 +133,7 @@ function App() {
       }
 
       setNodes(allNodes);
+      setSelectedTipId(parentId);
       setStatus("idle");
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -137,7 +145,14 @@ function App() {
     if (busy) return;
     const node = nodes[nodeId];
     if (!node || node.kind !== "generated") return; // prompt tokens aren't interactable
-    if (hasChildren(nodeId, nodes)) return; // already revealed
+
+    // Clicking a node always makes it the new chosen path's tip, whether
+    // or not it's been expanded yet — this is what lets a user reselect
+    // an already-explored branch (including the original generated path)
+    // without refetching anything.
+    setSelectedTipId(nodeId);
+
+    if (hasChildren(nodeId, nodes)) return; // already revealed, nothing to fetch
 
     setStatus("expanding");
     setError(null);
@@ -254,7 +269,11 @@ function App() {
           </div>
         )}
         <ReactFlowProvider>
-          <FlowCanvas nodes={nodes} onNodeClick={handleNodeClick} />
+          <FlowCanvas
+            nodes={nodes}
+            selectedTipId={selectedTipId}
+            onNodeClick={handleNodeClick}
+          />
         </ReactFlowProvider>
       </main>
       {transitioning && <div className="mode-transition-overlay" />}

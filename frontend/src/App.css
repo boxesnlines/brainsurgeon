@@ -219,6 +219,10 @@
   opacity: 0.75;
 }
 
+.token-node--superseded {
+  opacity: 0.5;
+}
+
 .token-node--prompt {
   background: var(--node-prompt-bg);
   border-color: var(--node-prompt-border);

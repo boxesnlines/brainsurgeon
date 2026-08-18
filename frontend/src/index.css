@@ -7,6 +7,11 @@
   --accent: #c084fc;
   --edge-on-path: #c084fc;
   --edge-alt: #3a3c47;
+  /* A node/edge that used to be on the chosen path but has since been
+     superseded by a different user selection — deliberately neutral gray,
+     not mode-accented, so it doesn't compete visually with the currently
+     selected path. */
+  --edge-superseded: #5b5d68;
   --node-bg-base: #1f2028;
   --node-bg: var(--node-bg-base);
   --node-on-path-border: #c084fc;
