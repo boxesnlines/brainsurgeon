@@ -25,6 +25,7 @@
      mode rather than following the mode accent. */
   --node-prompt-bg: color-mix(in srgb, var(--brand-purple) 14%, var(--node-bg-base));
   --node-prompt-border: var(--brand-purple);
+  --edge-prompt: var(--brand-purple);
 
   --sans: system-ui, "Segoe UI", Roboto, sans-serif;
   --mono: ui-monospace, Consolas, monospace;

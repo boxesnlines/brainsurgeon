@@ -47,9 +47,12 @@ export function FlowCanvas({ nodes, onNodeClick }: FlowCanvasProps) {
         source: n.parent_id as string,
         target: n.id,
         animated: false,
-        style: n.on_path
-          ? { stroke: "var(--edge-on-path)", strokeWidth: 2 }
-          : { stroke: "var(--edge-alt)", strokeWidth: 1, strokeDasharray: "4 3" },
+        style:
+          n.kind === "prompt"
+            ? { stroke: "var(--edge-prompt)", strokeWidth: 2 }
+            : n.on_path
+              ? { stroke: "var(--edge-on-path)", strokeWidth: 2 }
+              : { stroke: "var(--edge-alt)", strokeWidth: 1, strokeDasharray: "4 3" },
       }));
 
     return { flowNodes, flowEdges };
