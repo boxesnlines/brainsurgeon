@@ -8,7 +8,9 @@ The v1 implementation described below exists and runs end-to-end (backend +
 frontend). [SPEC.md](SPEC.md) remains the source of truth for the API
 contract, node shape, and v1 scope — read it in full before making changes.
 This file summarizes the parts most relevant to day-to-day implementation
-decisions.
+decisions. Phase 2 (SPEC.md's "internal computation-path visualization") has
+also started — logit lens is built; attention/activation-flow visualization
+is not.
 
 To run it: `backend/` needs a gitignored `.venv` with a CUDA-enabled torch
 build installed *before* the rest of `requirements.txt` (see the comment in
@@ -23,19 +25,30 @@ root-level `package.json`; `npm` commands must run from inside `frontend/`.
 
 A tool that visualizes token-by-token generation paths through a local LLM
 as a flow diagram: each generated token is a node, alternates the model
-considered but didn't pick branch off and can be explored. v1 covers only
-generation-path exploration — no internals/attention visualization, no
-weight editing (those are future phases, explicitly out of scope now).
+considered but didn't pick branch off and can be explored. v1 (generation-
+path exploration) is done; Phase 2 (internal computation-path
+visualization) has started with logit lens — clicking any node shows what
+the model would have predicted at each intermediate layer. Attention/
+activation-flow visualization and weight editing (Surgery mode's actual
+fine-tuning) remain future work, explicitly out of scope now.
 
 ## Architecture
 
 Two services, cleanly separated by an HTTP API — no shared code between
 them:
 
-- **`backend/`** — Python, FastAPI. Loads a HuggingFace `transformers`
-  model locally (`gpt2`, `torch.float16`, CUDA) and serves next-token
-  predictions. **Stateless**: it does not track sessions, conversations, or
-  trees — every request carries full context.
+- **`backend/`** — Python, FastAPI. Loads GPT-2 locally (`torch.float16`,
+  CUDA) via **TransformerLens**'s `HookedTransformer`, not raw
+  `transformers.AutoModelForCausalLM` — needed for hook access to
+  intermediate residual streams (logit lens). Same underlying weights
+  either way (verified this session: candidate probabilities match the old
+  raw-`transformers` output closely — same top-k set/ranking, within ~1-3%
+  relative). `HookedTransformer.from_pretrained` throws two warnings on
+  load (deprecated in favor of `TransformerBridge`, and a reduced-precision
+  notice suggesting `from_pretrained_no_processing`) — both are known and
+  intentionally not acted on; see the comment in `model.py` for why.
+  **Stateless**: it does not track sessions, conversations, or trees —
+  every request carries full context.
 - **`frontend/`** — React + React Flow (`@xyflow/react`) for the node/edge
   diagram, with a small custom layout (`src/layout.ts`, no dagre/elkjs) that
   keeps the prompt + greedily-chosen path on one straight horizontal row and
@@ -78,6 +91,16 @@ and return the top-k next-token candidates (`token_id`, decoded `token`,
   `tokens` (each via `tokenizer.decode([token_id])`, same rule as
   `/expand`), since the frontend renders the prompt itself as tree nodes
   and needs display text per prompt token.
+- `POST /logit_lens` — given `prefix_token_ids` + `top_k` (default 3, kept
+  smaller than `/expand`'s since the frontend shows all layers at once),
+  returns one entry per GPT-2 layer (`layer` index + top-k `candidates` in
+  the same shape as `/expand`'s), each computed by applying the model's
+  *own* final layer norm + unembedding to that layer's residual stream —
+  the standard logit-lens technique, and an approximation (the final layer
+  norm was only ever trained for the true final layer, not intermediate
+  ones). The last layer's top candidate should closely match `/expand`'s
+  top candidate for the same prefix, since both represent the true final
+  prediction — useful as a quick sanity check if this endpoint is touched.
 
 ## Frontend data model
 
@@ -163,6 +186,32 @@ red theme). Toggled via `ModeToggle` in the header.
   paid-tier gating (see SPEC.md Phase 3) — currently hardcoded `true`.
   Don't build actual auth/paywall UI until asked; when it's time, that's
   the one line to change.
+
+## Logit lens
+
+Clicking any node (prompt or generated) opens a side panel
+(`LogitLensPanel.tsx`) showing what the model would have predicted next at
+each of GPT-2's 12 layers, fetched from `/logit_lens`. This is a separate,
+additive concern from path selection, tracked with its own state in
+`App.tsx` (`inspectedNodeId`, `logitLensLayers`, etc.) rather than reusing
+`selectedTipId` — inspecting a node doesn't change the chosen path.
+
+- `handleNodeClick` calls the new `handleInspect(nodeId)` unconditionally
+  (any `kind`), *then* falls through to the existing generated-only
+  path-selection/expand logic. Prompt nodes now stop being fully inert —
+  they were relaxed from "click does nothing" to "click opens the
+  inspector, nothing else" specifically for this, since logit lens is
+  well-defined for any position (it's "what comes next from here," which a
+  prompt token has too) even though prompt nodes still aren't part of
+  path-selection.
+- `handleInspect` guards against stale responses with `inspectRequestRef`
+  (a ref, not state, so it's readable synchronously when a late response
+  lands) — clicking through several nodes quickly before an earlier
+  `/logit_lens` call resolves must not let that late response clobber
+  newer panel state.
+- `formatToken` (token display formatting — strip newlines to `↵`) was
+  extracted from `TokenNodeComponent.tsx` into `components/tokenFormat.ts`
+  so `LogitLensPanel` doesn't duplicate it.
 
 ## Conventions / decisions already made
 

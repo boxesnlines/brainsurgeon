@@ -39,3 +39,24 @@ export async function tokenize(prompt: string): Promise<Tokenization> {
   }
   return res.json();
 }
+
+export type LogitLensLayer = {
+  layer: number;
+  candidates: Candidate[];
+};
+
+export async function logitLens(
+  prefixTokenIds: number[],
+  topK: number,
+): Promise<LogitLensLayer[]> {
+  const res = await fetch(`${API_BASE_URL}/logit_lens`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ prefix_token_ids: prefixTokenIds, top_k: topK }),
+  });
+  if (!res.ok) {
+    throw new Error(`/logit_lens failed: ${res.status} ${res.statusText}`);
+  }
+  const data = await res.json();
+  return data.layers;
+}

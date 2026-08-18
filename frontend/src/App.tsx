@@ -2,10 +2,11 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ReactFlowProvider } from "@xyflow/react";
 
 import "./App.css";
-import { expand, tokenize } from "./api";
+import { expand, logitLens, tokenize, type LogitLensLayer } from "./api";
 import { EOS_TOKEN_ID } from "./config";
 import { chooseCandidateIndex } from "./decoding";
 import { FlowCanvas } from "./components/FlowCanvas";
+import { LogitLensPanel } from "./components/LogitLensPanel";
 import { ModeToggle } from "./components/ModeToggle";
 import { childId, getPrefixTokenIds, hasChildren } from "./tree";
 import type { DecodingStrategy, Mode, Status, TokenNode } from "./types";
@@ -13,6 +14,9 @@ import type { DecodingStrategy, Mode, Status, TokenNode } from "./types";
 const DEFAULT_TOP_K = 5;
 const DEFAULT_MAX_NEW_TOKENS = 40;
 const DEFAULT_TEMPERATURE = 1.0;
+// Smaller than the main top_k — the panel already shows all 12 layers at
+// once, so a wide candidate pool per layer would be too much to scan.
+const LOGIT_LENS_TOP_K = 3;
 // Keep in sync with the `mode-flash` animation duration in App.css.
 const MODE_TRANSITION_MS = 600;
 // Matches mode-flash's 20% keyframe — the moment the overlay reaches full
@@ -35,6 +39,18 @@ function App() {
   // node. This is the seam Surgery mode will read from: the full path is
   // just getPrefixTokenIds(selectedTipId, nodes).
   const [selectedTipId, setSelectedTipId] = useState<string | null>(null);
+
+  // Logit-lens inspector: which node's per-layer breakdown is showing.
+  // Separate from selectedTipId — inspecting a node doesn't change the
+  // chosen path, and (unlike path selection) prompt tokens can be
+  // inspected too.
+  const [inspectedNodeId, setInspectedNodeId] = useState<string | null>(null);
+  const [logitLensLayers, setLogitLensLayers] = useState<LogitLensLayer[] | null>(null);
+  const [logitLensLoading, setLogitLensLoading] = useState(false);
+  const [logitLensError, setLogitLensError] = useState<string | null>(null);
+  // Guards against a slow, now-stale inspect request overwriting a newer
+  // one if the user clicks through several nodes quickly.
+  const inspectRequestRef = useRef<string | null>(null);
 
   const [mode, setMode] = useState<Mode>("xray");
   const [transitioning, setTransitioning] = useState(false);
@@ -141,10 +157,34 @@ function App() {
     }
   }
 
+  async function handleInspect(nodeId: string) {
+    inspectRequestRef.current = nodeId;
+    setInspectedNodeId(nodeId);
+    setLogitLensLayers(null);
+    setLogitLensError(null);
+    setLogitLensLoading(true);
+
+    try {
+      const prefix = getPrefixTokenIds(nodeId, nodes);
+      const layers = await logitLens(prefix, LOGIT_LENS_TOP_K);
+      if (inspectRequestRef.current !== nodeId) return; // superseded by a later click
+      setLogitLensLayers(layers);
+    } catch (err) {
+      if (inspectRequestRef.current !== nodeId) return;
+      setLogitLensError(err instanceof Error ? err.message : String(err));
+    } finally {
+      if (inspectRequestRef.current === nodeId) setLogitLensLoading(false);
+    }
+  }
+
   async function handleNodeClick(nodeId: string) {
     if (busy) return;
     const node = nodes[nodeId];
-    if (!node || node.kind !== "generated") return; // prompt tokens aren't interactable
+    if (!node) return;
+
+    handleInspect(nodeId);
+
+    if (node.kind !== "generated") return; // prompt tokens: inspectable, but no path/expand concept
 
     // Clicking a node always makes it the new chosen path's tip, whether
     // or not it's been expanded yet — this is what lets a user reselect
@@ -275,6 +315,15 @@ function App() {
             onNodeClick={handleNodeClick}
           />
         </ReactFlowProvider>
+        {inspectedNodeId && nodes[inspectedNodeId] && (
+          <LogitLensPanel
+            token={nodes[inspectedNodeId].token}
+            layers={logitLensLayers}
+            loading={logitLensLoading}
+            error={logitLensError}
+            onClose={() => setInspectedNodeId(null)}
+          />
+        )}
       </main>
       {transitioning && <div className="mode-transition-overlay" />}
     </div>

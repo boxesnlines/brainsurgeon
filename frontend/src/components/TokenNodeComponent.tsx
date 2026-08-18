@@ -1,5 +1,6 @@
 import { Handle, Position, type NodeProps, type Node } from "@xyflow/react";
 import type { CSSProperties } from "react";
+import { formatToken } from "./tokenFormat";
 
 export type TokenNodeData = {
   token: string;
@@ -13,13 +14,6 @@ export type TokenNodeData = {
 };
 
 export type TokenFlowNode = Node<TokenNodeData, "token">;
-
-// Display tokens as their literal text (no quoting/escaping) so whitespace
-// reads naturally; newlines are the one thing swapped out, since a raw
-// linebreak would break the single-line node layout.
-function formatToken(token: string): string {
-  return token.replace(/\r\n|\r|\n/g, "↵");
-}
 
 export function TokenNodeComponent({ data }: NodeProps<TokenFlowNode>) {
   const { token, token_id, prob, logprob, on_path, superseded, hasChildren, kind } = data;
