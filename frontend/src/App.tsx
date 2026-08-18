@@ -13,6 +13,9 @@ const DEFAULT_TOP_K = 5;
 const DEFAULT_MAX_NEW_TOKENS = 40;
 // Keep in sync with the `mode-flash` animation duration in App.css.
 const MODE_TRANSITION_MS = 600;
+// Matches mode-flash's 20% keyframe — the moment the overlay reaches full
+// opacity, so the mode (and its colors) swap while the screen is hidden.
+const MODE_SWAP_DELAY_MS = 120;
 
 function App() {
   const [prompt, setPrompt] = useState("The cat sat");
@@ -25,16 +28,15 @@ function App() {
 
   const [mode, setMode] = useState<Mode>("xray");
   const [transitioning, setTransitioning] = useState(false);
-  const prevModeRef = useRef(mode);
+  const swapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const endTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    if (prevModeRef.current === mode) return; // initial mount, no flash
-    prevModeRef.current = mode;
-
-    setTransitioning(true);
-    const timer = setTimeout(() => setTransitioning(false), MODE_TRANSITION_MS);
-    return () => clearTimeout(timer);
-  }, [mode]);
+    return () => {
+      if (swapTimerRef.current) clearTimeout(swapTimerRef.current);
+      if (endTimerRef.current) clearTimeout(endTimerRef.current);
+    };
+  }, []);
 
   // Seam for future paid-tier gating (SPEC.md Phase 3): flip this to a real
   // entitlement check when Surgery mode's fine-tuning features ship. Every
@@ -43,8 +45,17 @@ function App() {
   const canAccessSurgeryMode = true;
 
   function handleModeChange(next: Mode) {
+    if (next === mode) return;
     if (next === "surgery" && !canAccessSurgeryMode) return;
-    setMode(next);
+
+    if (swapTimerRef.current) clearTimeout(swapTimerRef.current);
+    if (endTimerRef.current) clearTimeout(endTimerRef.current);
+
+    setTransitioning(true);
+    // Swap the actual mode once the overlay is fully opaque, so the color
+    // change happens while the screen is black rather than visible under it.
+    swapTimerRef.current = setTimeout(() => setMode(next), MODE_SWAP_DELAY_MS);
+    endTimerRef.current = setTimeout(() => setTransitioning(false), MODE_TRANSITION_MS);
   }
 
   const busy = status === "generating" || status === "expanding";
@@ -196,7 +207,11 @@ function App() {
             {status === "generating" ? "Generating…" : "Generate"}
           </button>
         </form>
-        <ModeToggle mode={mode} onChange={handleModeChange} disabled={busy} />
+        <ModeToggle
+          mode={mode}
+          onChange={handleModeChange}
+          disabled={busy || transitioning}
+        />
         {error && <p className="app__error">{error}</p>}
       </header>
 
