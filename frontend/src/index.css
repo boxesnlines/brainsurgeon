@@ -1,12 +1,14 @@
 :root {
   --text: #9ca3af;
   --text-h: #f3f4f6;
-  --bg: #16171d;
+  --bg-base: #16171d;
+  --bg: var(--bg-base);
   --border: #2e303a;
   --accent: #c084fc;
   --edge-on-path: #c084fc;
   --edge-alt: #3a3c47;
-  --node-bg: #1f2028;
+  --node-bg-base: #1f2028;
+  --node-bg: var(--node-bg-base);
   --node-on-path-border: #c084fc;
   --node-prompt-bg: #1c2c40;
   --node-prompt-border: #4d7ab0;
@@ -34,17 +36,23 @@
 }
 
 /* X-Ray / Surgery mode theming — retargets the same accent variables the
-   spinner, on-path nodes/edges, and mode toggle already key off. */
+   spinner, on-path nodes/edges, and mode toggle already key off, plus a
+   subtle mode-colored tint on the base backgrounds so the whole screen
+   (not just accented elements) reads as "in this mode". */
 [data-mode="xray"] {
   --accent: var(--brand-blue);
   --edge-on-path: var(--brand-blue);
   --node-on-path-border: var(--brand-blue);
+  --bg: color-mix(in srgb, var(--brand-blue) 6%, var(--bg-base));
+  --node-bg: color-mix(in srgb, var(--brand-blue) 9%, var(--node-bg-base));
 }
 
 [data-mode="surgery"] {
   --accent: var(--brand-red);
   --edge-on-path: var(--brand-red);
   --node-on-path-border: var(--brand-red);
+  --bg: color-mix(in srgb, var(--brand-red) 6%, var(--bg-base));
+  --node-bg: color-mix(in srgb, var(--brand-red) 9%, var(--node-bg-base));
 }
 
 * {
