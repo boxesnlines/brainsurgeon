@@ -4,13 +4,15 @@ import { ReactFlowProvider } from "@xyflow/react";
 import "./App.css";
 import { expand, tokenize } from "./api";
 import { EOS_TOKEN_ID } from "./config";
+import { chooseCandidateIndex } from "./decoding";
 import { FlowCanvas } from "./components/FlowCanvas";
 import { ModeToggle } from "./components/ModeToggle";
 import { childId, getPrefixTokenIds, hasChildren } from "./tree";
-import type { Mode, Status, TokenNode } from "./types";
+import type { DecodingStrategy, Mode, Status, TokenNode } from "./types";
 
 const DEFAULT_TOP_K = 5;
 const DEFAULT_MAX_NEW_TOKENS = 40;
+const DEFAULT_TEMPERATURE = 1.0;
 // Keep in sync with the `mode-flash` animation duration in App.css.
 const MODE_TRANSITION_MS = 600;
 // Matches mode-flash's 20% keyframe — the moment the overlay reaches full
@@ -21,6 +23,8 @@ function App() {
   const [prompt, setPrompt] = useState("The cat sat");
   const [topK, setTopK] = useState(DEFAULT_TOP_K);
   const [maxNewTokens, setMaxNewTokens] = useState(DEFAULT_MAX_NEW_TOKENS);
+  const [strategy, setStrategy] = useState<DecodingStrategy>("greedy");
+  const [temperature, setTemperature] = useState(DEFAULT_TEMPERATURE);
 
   const [nodes, setNodes] = useState<Record<string, TokenNode>>({});
   const [status, setStatus] = useState<Status>("idle");
@@ -98,6 +102,8 @@ function App() {
         const candidates = await expand(prefix, topK);
         if (candidates.length === 0) break;
 
+        const chosenIdx = chooseCandidateIndex(candidates, strategy, temperature);
+
         const levelNodes: TokenNode[] = candidates.map((c, idx) => ({
           id: childId(parentId, c.token_id),
           token: c.token,
@@ -105,14 +111,14 @@ function App() {
           prob: c.prob,
           logprob: c.logprob,
           parent_id: parentId,
-          on_path: idx === 0,
+          on_path: idx === chosenIdx,
           depth: baseDepth + i,
           kind: "generated",
         }));
 
         for (const n of levelNodes) allNodes[n.id] = n;
 
-        const chosen = levelNodes[0];
+        const chosen = levelNodes[chosenIdx];
         parentId = chosen.id;
         prefix = [...prefix, chosen.token_id];
 
@@ -192,6 +198,31 @@ function App() {
               disabled={busy}
             />
           </label>
+          <label>
+            decoding
+            <select
+              value={strategy}
+              onChange={(e) => setStrategy(e.target.value as DecodingStrategy)}
+              disabled={busy}
+            >
+              <option value="greedy">Greedy</option>
+              <option value="sampling">Top-k sampling</option>
+            </select>
+          </label>
+          {strategy === "sampling" && (
+            <label>
+              temperature
+              <input
+                type="number"
+                min={0.1}
+                max={2}
+                step={0.1}
+                value={temperature}
+                onChange={(e) => setTemperature(Number(e.target.value))}
+                disabled={busy}
+              />
+            </label>
+          )}
           <label>
             max tokens
             <input

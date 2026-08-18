@@ -130,8 +130,21 @@ Where SPEC.md left an "open question," it also names the recommended
 default — use these unless told otherwise, and flag any deviation back to
 the user rather than silently picking something else:
 
-- Sampling: greedy (argmax) for the main path, not temperature/top-p.
-- `top_k`: default 5, but an easily-adjustable constant/parameter.
+- Decoding strategy for the main path is user-selectable (`DecodingStrategy`
+  in `src/types.ts`, dropdown in `App.tsx`'s form): "Greedy" (argmax,
+  default) or "Top-k sampling" (temperature-weighted sample over the same
+  top-k candidate pool already shown as alternates — not full-vocabulary
+  sampling). Selection logic lives in `src/decoding.ts`
+  (`chooseCandidateIndex`), entirely client-side — no backend change was
+  needed since temperature doesn't reorder top-k by logit, only reweights
+  which one gets picked, so the existing `/expand` response already has
+  everything required. Beam search was discussed as a further decoding
+  option but not yet built — it doesn't fit this one-call-per-step
+  frontend-side pattern as directly (needs multiple concurrent
+  prefixes/cumulative scores), so treat it as a separate, larger follow-up
+  rather than extending `decoding.ts`.
+- `top_k`: default 5, but an easily-adjustable constant/parameter — also
+  doubles as the sample pool size when "Top-k sampling" is selected.
 - Branch click reveals one level only; further expansion needs another
   explicit user action.
 - `max_new_tokens`: modest default (30–50), user-configurable in the UI.
