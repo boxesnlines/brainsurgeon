@@ -10,8 +10,6 @@
   --node-bg-base: #1f2028;
   --node-bg: var(--node-bg-base);
   --node-on-path-border: #c084fc;
-  --node-prompt-bg: #1c2c40;
-  --node-prompt-border: #4d7ab0;
   --error: #e57373;
 
   /* Boxes'n'Lines brand palette */
@@ -21,6 +19,12 @@
   --brand-red: #e51400;
   --brand-orange: #f0a30a;
   --brand-yellow: #e3c800;
+
+  /* Prompt tokens are structurally different from generated ones (given,
+     not chosen), so they stay brand purple regardless of X-Ray/Surgery
+     mode rather than following the mode accent. */
+  --node-prompt-bg: color-mix(in srgb, var(--brand-purple) 14%, var(--node-bg-base));
+  --node-prompt-border: var(--brand-purple);
 
   --sans: system-ui, "Segoe UI", Roboto, sans-serif;
   --mono: ui-monospace, Consolas, monospace;
