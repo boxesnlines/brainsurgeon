@@ -46,9 +46,17 @@ them:
   simpler backend. Don't add backend session state to fix this; it's a
   deliberate v1 tradeoff.
 
-The API base URL must be a config value on the frontend, not hardcoded —
-the backend is expected to eventually run off-localhost (e.g. tunneled),
-even though that support isn't built in v1.
+The API base URL must be a config value on the frontend, not hardcoded, but
+don't read that as an assumption that the backend will eventually be hosted
+remotely — it won't be. Surgery mode's paid tier needs direct access to a
+model instance already running on the user's own hardware, so the planned
+direction (see SPEC.md's "Product architecture for a paid Surgery mode
+tier") is a single installed **Electron** desktop app bundling the frontend
+and a local Python child process talking over IPC/a domain socket, not
+HTTP — not a hosted webpage reaching into a tunneled or remote backend. The
+config value stays useful for local dev flexibility regardless (e.g.
+pointing at a different port); it's just not the seam that later
+carries the product to "SaaS."
 
 ## Backend API contract
 
