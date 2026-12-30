@@ -1,6 +1,6 @@
 @echo off
 if not exist "%~dp0backend\.venv\Scripts\python.exe" (
-  echo Backend virtual environment not found at backend\.venv - see CLAUDE.md for setup instructions.
+  echo Backend virtual environment not found at backend\.venv - see README.md for setup instructions.
   pause
   exit /b 1
 )

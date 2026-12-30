@@ -15,14 +15,10 @@ weight editing (see "Surgery mode" below) — a real, persistent change to
 the model, not a runtime hack. Whole-chain editing (boosting a full
 multi-token target sequence) is deliberately not built yet.
 
-To run it: `backend/` needs a gitignored `.venv` with a CUDA-enabled torch
-build installed *before* the rest of `requirements.txt` (see the comment in
-that file for the exact command — a bare `pip install torch` can silently
-resolve to a CPU-only wheel on Windows). Then `uvicorn main:app --reload`
-from `backend/` and `npm run dev` from `frontend/` (already has
-`node_modules`) — or just run `dev.bat` from the repo root (double-click or
-`.\dev.bat`), which opens both in separate windows in one step. There's no
-root-level `package.json`; `npm` commands must run from inside `frontend/`.
+To run it: see [README.md](README.md). Note that `uvicorn` must start from
+`backend/`, and `npm` commands from `frontend/` (there is no root-level
+`package.json`). An NVIDIA GPU is optional; to use one, install the CUDA
+build of torch before `requirements.txt` (see the comment in that file).
 
 ## What this is
 
