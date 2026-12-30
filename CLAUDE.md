@@ -42,7 +42,7 @@ Two services, cleanly separated by an HTTP API — no shared code between
 them:
 
 - **`backend/`** — Python, FastAPI. Loads GPT-2 locally (`torch.float16`,
-  CUDA) via **TransformerLens**'s `HookedTransformer`, not raw
+  CUDA when available, else CPU in float32) via **TransformerLens**'s `HookedTransformer`, not raw
   `transformers.AutoModelForCausalLM` — needed for hook access to
   intermediate residual streams (logit lens). Same underlying weights
   either way (verified this session: candidate probabilities match the old
@@ -73,17 +73,11 @@ them:
   simpler backend. Don't add backend session state to fix this; it's a
   deliberate v1 tradeoff.
 
-The API base URL must be a config value on the frontend, not hardcoded, but
-don't read that as an assumption that the backend will eventually be hosted
-remotely — it won't be. Surgery mode's paid tier needs direct access to a
-model instance already running on the user's own hardware, so the planned
-direction (see SPEC.md's "Product architecture for a paid Surgery mode
-tier") is a single installed **Electron** desktop app bundling the frontend
-and a local Python child process talking over IPC/a domain socket, not
-HTTP — not a hosted webpage reaching into a tunneled or remote backend. The
-config value stays useful for local dev flexibility regardless (e.g.
-pointing at a different port); it's just not the seam that later
-carries the product to "SaaS."
+The API base URL must be a config value on the frontend, not hardcoded.
+
+BrainSurgeon is an educational tool published as a public repo, run locally
+by whoever clones it. There is no paid tier, hosted demo or desktop
+packaging planned.
 
 ## Backend API contract
 
@@ -207,15 +201,6 @@ red theme). Toggled via `ModeToggle` in the header.
   sync with the `mode-flash` keyframe duration in `App.css`) — the mode
   state (and thus the new theme) is already applied underneath before the
   flash fades out, so it reads as a reveal, not a jump-cut.
-- `canAccessSurgeryMode` in `App.tsx` is the deliberate seam for future
-  paid-tier gating (see SPEC.md Phase 3) — real `useState`, not a hardcoded
-  bypass, but still defaults to `true` (no real billing exists yet; a
-  placeholder toggle near `ModeToggle` lets it be switched off). If access
-  is revoked while already in Surgery mode, an effect snaps `mode` back to
-  `"xray"` immediately. Don't build actual auth/license-check UI until
-  asked; when it's time, that toggle's state source is the one thing to
-  replace.
-
 ## Logit lens
 
 Clicking any node (prompt or generated) opens a side panel

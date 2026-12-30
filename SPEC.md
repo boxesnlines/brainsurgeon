@@ -205,32 +205,6 @@ BrainSurgeon/
 - **Phase 3 — stretch: intervention/editing**: head/neuron ablation, path
   patching, LoRA fine-tuning or weight-editing (ROME/MEMIT) on specific
   pathways identified in Phase 2.
-- **Product architecture for a paid "Surgery mode" tier**: Surgery mode's
-  value is applying fine-tuning directly to the model instance already
-  running on the user's own hardware — not a swappable cloud-hosted model —
-  so local compute access is a hard product requirement, not an
-  implementation detail. The planned shape is a single installed **Electron**
-  desktop app bundling both halves, not a hosted webpage talking to a local
-  server:
-  - The existing React/Flow frontend loads from local files (`file://` /
-    Electron's `loadFile`), not a hosted domain — almost all of Phase 1's UI
-    code carries forward unchanged; only `api.ts`'s transport moves from
-    `fetch()` over HTTP to an IPC call via Electron's `contextBridge`.
-  - The Python/PyTorch backend runs as a child process communicating over a
-    Unix domain socket / Windows named pipe (or a library like
-    `node-ipc`/`zerorpc`), not a TCP port — avoids local port conflicts
-    entirely, rather than hardening the existing `/expand`-over-HTTP
-    transport to survive them.
-  - "Paid product" becomes an account/licensing API the desktop app checks
-    (system-browser OAuth or a license key, periodic re-validation), the
-    same pattern JetBrains/Sketch-style paid desktop tools use — not a
-    real-time relay routing every generation call through the cloud.
-    Generation stays fully local, exactly as fast as v1.
-  - Electron was chosen over Tauri specifically for this app: the installer
-    is dominated by the multi-GB Python/CUDA/PyTorch/model-weight payload
-    regardless of web-shell choice, so Tauri's smaller-bundle advantage
-    doesn't pay off here, while Electron has much deeper precedent for
-    bundling a Python subprocess as a local sidecar over IPC.
 
 ## Open questions for implementation
 

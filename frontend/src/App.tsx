@@ -73,19 +73,10 @@ function App() {
     };
   }, []);
 
-  // Seam for future paid-tier gating (SPEC.md Phase 3): a real toggle now,
-  // not a hardcoded bypass — still defaults to true so Surgery mode stays
-  // reachable without real billing/licensing infrastructure, which is
-  // separate, larger, later work (see SPEC.md's "Product architecture for
-  // a paid Surgery mode tier"). Every mode switch already funnels through
-  // handleModeChange, so a real entitlement check only needs to replace
-  // this state's source, not its usage.
-  const [canAccessSurgeryMode, setCanAccessSurgeryMode] = useState(true);
   const [surgeryStatus, setSurgeryStatus] = useState<string | null>(null);
 
   function handleModeChange(next: Mode) {
     if (next === mode) return;
-    if (next === "surgery" && !canAccessSurgeryMode) return;
 
     if (swapTimerRef.current) clearTimeout(swapTimerRef.current);
     if (endTimerRef.current) clearTimeout(endTimerRef.current);
@@ -96,14 +87,6 @@ function App() {
     swapTimerRef.current = setTimeout(() => setMode(next), MODE_SWAP_DELAY_MS);
     endTimerRef.current = setTimeout(() => setTransitioning(false), MODE_TRANSITION_MS);
   }
-
-  // If access is revoked while already in Surgery mode, fall back to
-  // X-Ray immediately rather than leaving a now-disallowed mode active.
-  useEffect(() => {
-    if (!canAccessSurgeryMode && mode === "surgery") {
-      setMode("xray");
-    }
-  }, [canAccessSurgeryMode, mode]);
 
   async function handleBoost(targetTokenId: number): Promise<BoostResult> {
     if (!inspectedNodeId) throw new Error("No node selected to boost");
@@ -319,14 +302,6 @@ function App() {
           onChange={handleModeChange}
           disabled={busy || transitioning}
         />
-        <label className="surgery-gate-toggle" title="Placeholder for future paid-tier licensing">
-          <input
-            type="checkbox"
-            checked={canAccessSurgeryMode}
-            onChange={(e) => setCanAccessSurgeryMode(e.target.checked)}
-          />
-          Surgery access
-        </label>
         {mode === "surgery" && (
           <button type="button" className="surgery-reset" onClick={handleReset}>
             Reset model

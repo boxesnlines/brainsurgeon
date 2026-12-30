@@ -102,15 +102,6 @@
   margin: 4px 0 0;
 }
 
-.surgery-gate-toggle {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--text);
-  white-space: nowrap;
-}
-
 .surgery-reset {
   padding: 6px 12px;
   font: inherit;
