@@ -1,8 +1,11 @@
-fastapi
-uvicorn[standard]
-transformers
-transformer-lens
-# torch: install separately with a CUDA-enabled wheel BEFORE this file, e.g.:
+# Versions are pinned to the ones this was built and tested with.
+# HookedTransformer.from_pretrained is deprecated in transformer-lens 3.x, so
+# a newer release may remove what model.py relies on.
+fastapi==0.141.1
+uvicorn[standard]==0.52.1
+transformers==5.15.0
+transformer-lens==3.7.2
+accelerate==1.14.0
+# torch: for an NVIDIA GPU, install the CUDA build BEFORE this file:
 #   pip install torch --index-url https://download.pytorch.org/whl/cu126
-# (a bare `pip install torch` here would silently resolve to a CPU-only build on Windows)
-accelerate
+# Without that step, Windows gets a CPU-only build, which also works (slower).

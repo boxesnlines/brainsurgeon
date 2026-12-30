@@ -6,7 +6,10 @@ from transformer_lens import HookedTransformer
 import context_bank
 
 MODEL_NAME = "gpt2"
-DEVICE = "cuda"
+# Runs on an NVIDIA GPU when there is one, otherwise on the CPU. float16 is
+# only worth using on a GPU; many CPU ops are slow or unsupported in it.
+DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
+DTYPE = torch.float16 if DEVICE == "cuda" else torch.float32
 
 # HookedTransformer gives hook access to intermediate residual streams
 # (needed for logit lens) while still being the same GPT-2 weights raw
@@ -21,7 +24,7 @@ DEVICE = "cuda"
 # output was verified this session to match raw-`transformers` closely
 # (same top-5 set/ranking, probabilities within ~1-3% relative) despite
 # the warning, so the default processed load is used as-is.
-model = HookedTransformer.from_pretrained(MODEL_NAME, dtype=torch.float16, device=DEVICE)
+model = HookedTransformer.from_pretrained(MODEL_NAME, dtype=DTYPE, device=DEVICE)
 tokenizer = model.tokenizer
 # TransformerLens sets add_bos_token=True on this tokenizer for its own
 # to_tokens() convenience — but nothing here calls that, and leaving it set
@@ -186,7 +189,7 @@ def boost_token(
         if gain.item() > 0.0:
             scale = gain / (key @ direction)
             column = W_U[:, target_token_id].float() + scale * direction
-            W_U[:, target_token_id] = column.half()
+            W_U[:, target_token_id] = column.to(W_U.dtype)
 
         logits = key @ W_U.float() + b_U.float()
         prob_after = torch.softmax(logits, dim=-1)[target_token_id].item()
