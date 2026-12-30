@@ -41,7 +41,7 @@ export function SurgeryPanel({ token, onBoost }: SurgeryPanelProps) {
 
   return (
     <div className="surgery-panel">
-      <h3>Fine-tune this branch</h3>
+      <h3>Edit this branch</h3>
       <p className="surgery-panel__hint">
         Pick a token below to become the model's next choice after{" "}
         <span className="surgery-panel__token">{formatToken(token)}</span>, then boost it.

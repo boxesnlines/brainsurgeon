@@ -61,7 +61,7 @@ from any web page open in your browser, including ones that edit the model.
    "The cat sat on the floor, and the cat was still asleep…"
 2. Switch to **Surgery**.
 3. Click the `the` node that follows `on`.
-4. In the side panel, scroll down to **Fine-tune this branch**, search for `mat`
+4. In the side panel, scroll down to **Edit this branch**, search for `mat`
    and pick the entry with a leading space. Click **Boost**. The chance of "mat"
    at this point goes from 0.4% to 80%.
 5. Click **Generate** again: "The cat sat on the mat, and the cat sat…"
