@@ -14,7 +14,7 @@ export function LogitLensPanel({ token, layers, loading, error, onClose }: Logit
   const lastLayer = layers ? layers[layers.length - 1].layer : null;
 
   return (
-    <aside className="logit-lens-panel">
+    <div className="logit-lens-panel">
       <div className="logit-lens-panel__header">
         <div>
           <h2>Logit lens</h2>
@@ -65,6 +65,6 @@ export function LogitLensPanel({ token, layers, loading, error, onClose }: Logit
           ))}
         </ol>
       )}
-    </aside>
+    </div>
   );
 }

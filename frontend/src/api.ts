@@ -60,3 +60,56 @@ export async function logitLens(
   const data = await res.json();
   return data.layers;
 }
+
+export type BoostResult = {
+  // Probability of the boosted token at exactly this branch point, before
+  // and after the edit.
+  prob_before: number;
+  prob_after: number;
+};
+
+export async function boostToken(
+  prefixTokenIds: number[],
+  targetTokenId: number,
+): Promise<BoostResult> {
+  const res = await fetch(`${API_BASE_URL}/surgery/boost`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      prefix_token_ids: prefixTokenIds,
+      target_token_id: targetTokenId,
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(`/surgery/boost failed: ${res.status} ${res.statusText}`);
+  }
+  return res.json();
+}
+
+export async function resetSurgery(): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/surgery/reset`, { method: "POST" });
+  if (!res.ok) {
+    throw new Error(`/surgery/reset failed: ${res.status} ${res.statusText}`);
+  }
+}
+
+export type VocabEntry = {
+  token_id: number;
+  token: string;
+};
+
+let vocabCache: Promise<VocabEntry[]> | null = null;
+
+export function getVocab(): Promise<VocabEntry[]> {
+  if (!vocabCache) {
+    vocabCache = fetch(`${API_BASE_URL}/vocab`)
+      .then((res) => {
+        if (!res.ok) {
+          throw new Error(`/vocab failed: ${res.status} ${res.statusText}`);
+        }
+        return res.json();
+      })
+      .then((data) => data.tokens);
+  }
+  return vocabCache;
+}

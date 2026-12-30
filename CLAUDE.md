@@ -10,7 +10,10 @@ contract, node shape, and v1 scope — read it in full before making changes.
 This file summarizes the parts most relevant to day-to-day implementation
 decisions. Phase 2 (SPEC.md's "internal computation-path visualization") has
 also started — logit lens is built; attention/activation-flow visualization
-is not.
+is not. Surgery mode's first real capability is also built: single-branch
+weight editing (see "Surgery mode" below) — a real, persistent change to
+the model, not a runtime hack. Whole-chain editing (boosting a full
+multi-token target sequence) is deliberately not built yet.
 
 To run it: `backend/` needs a gitignored `.venv` with a CUDA-enabled torch
 build installed *before* the rest of `requirements.txt` (see the comment in
@@ -28,9 +31,10 @@ as a flow diagram: each generated token is a node, alternates the model
 considered but didn't pick branch off and can be explored. v1 (generation-
 path exploration) is done; Phase 2 (internal computation-path
 visualization) has started with logit lens — clicking any node shows what
-the model would have predicted at each intermediate layer. Attention/
-activation-flow visualization and weight editing (Surgery mode's actual
-fine-tuning) remain future work, explicitly out of scope now.
+the model would have predicted at each intermediate layer. Surgery mode
+can now actually edit its weights toward a chosen token at one branch point
+(see "Surgery mode" below). Attention/activation-flow visualization and
+whole-chain editing remain future work, explicitly out of scope now.
 
 ## Architecture
 
@@ -46,9 +50,19 @@ them:
   relative). `HookedTransformer.from_pretrained` throws two warnings on
   load (deprecated in favor of `TransformerBridge`, and a reduced-precision
   notice suggesting `from_pretrained_no_processing`) — both are known and
-  intentionally not acted on; see the comment in `model.py` for why.
-  **Stateless**: it does not track sessions, conversations, or trees —
-  every request carries full context.
+  intentionally not acted on; see the comment in `model.py` for why. Its
+  tokenizer also defaults `add_bos_token = True` (for TransformerLens's own
+  `to_tokens()` convenience) — explicitly set back to `False` in `model.py`
+  right after load, otherwise `/tokenize` silently prepends `<|endoftext|>`
+  to every prompt (a real regression this session's swap introduced and
+  initially missed, since `/expand`/`/logit_lens` take token ids directly
+  and never call `tokenizer.encode()`, so they were unaffected and the bug
+  stayed invisible until Surgery mode needed exact token sequences).
+  **Stateless** for sessions/conversations/trees — every request carries
+  full context, and don't add backend state to change that. Model
+  *weights* are the one deliberate exception: Surgery mode mutates them in
+  place (see below), which is expected Phase 3 behavior, not a violation
+  of this principle.
 - **`frontend/`** — React + React Flow (`@xyflow/react`) for the node/edge
   diagram, with a small custom layout (`src/layout.ts`, no dagre/elkjs) that
   keeps the prompt + greedily-chosen path on one straight horizontal row and
@@ -101,6 +115,17 @@ and return the top-k next-token candidates (`token_id`, decoded `token`,
   ones). The last layer's top candidate should closely match `/expand`'s
   top candidate for the same prefix, since both represent the true final
   prediction — useful as a quick sanity check if this endpoint is touched.
+- `POST /surgery/boost`, `POST /surgery/reset`, `GET /vocab` — Surgery
+  mode's weight-editing primitives. Namespaced under `/surgery/` since these
+  mutate shared model state, breaking from every other endpoint here.
+  `boost` takes `prefix_token_ids`, `target_token_id`, and an optional
+  `target_prob` (default 0.8, must be in (0,1) — 422 otherwise; an empty
+  prefix is a 400) and returns `prob_before`/`prob_after` of the target at
+  that exact branch point. See "Surgery mode" below for what it actually
+  does; `reset` restores the
+  snapshot taken at load time; `/vocab` (not surgery-namespaced — a generic
+  capability, not an action) returns every token id's decoded text once,
+  for the frontend's token browser.
 
 ## Frontend data model
 
@@ -165,8 +190,8 @@ at generation time; never mutated afterward), `depth`, `kind`
 ## UI modes
 
 The app has two modes (`Mode` in `src/types.ts`, state lives in `App.tsx`):
-"X-Ray" (inspect only — current/default, blue theme) and "Surgery" (will
-eventually enable fine-tuning; functionally identical to X-Ray for now,
+"X-Ray" (inspect only — current/default, blue theme) and "Surgery" (adds
+the weight-editing panel and a Reset model control — see "Surgery mode";
 red theme). Toggled via `ModeToggle` in the header.
 
 - Theming is driven entirely by CSS: `data-mode={mode}` on the root `.app`
@@ -183,9 +208,13 @@ red theme). Toggled via `ModeToggle` in the header.
   state (and thus the new theme) is already applied underneath before the
   flash fades out, so it reads as a reveal, not a jump-cut.
 - `canAccessSurgeryMode` in `App.tsx` is the deliberate seam for future
-  paid-tier gating (see SPEC.md Phase 3) — currently hardcoded `true`.
-  Don't build actual auth/paywall UI until asked; when it's time, that's
-  the one line to change.
+  paid-tier gating (see SPEC.md Phase 3) — real `useState`, not a hardcoded
+  bypass, but still defaults to `true` (no real billing exists yet; a
+  placeholder toggle near `ModeToggle` lets it be switched off). If access
+  is revoked while already in Surgery mode, an effect snaps `mode` back to
+  `"xray"` immediately. Don't build actual auth/license-check UI until
+  asked; when it's time, that toggle's state source is the one thing to
+  replace.
 
 ## Logit lens
 
@@ -212,6 +241,72 @@ additive concern from path selection, tracked with its own state in
 - `formatToken` (token display formatting — strip newlines to `↵`) was
   extracted from `TokenNodeComponent.tsx` into `components/tokenFormat.ts`
   so `LogitLensPanel` doesn't duplicate it.
+
+## Surgery mode
+
+Surgery mode's first real capability (SPEC.md's "surgically target specific
+token branches," not broad repetitive retraining): pick a node, pick any
+vocab token via a full-text `TokenBrowser`, and edit the model's weights so
+that token reaches `target_prob` (default 0.8) at exactly that branch point.
+It's a real, persistent weight change, not a runtime logit hack, so it
+visibly changes every later `/expand`/`/logit_lens` call.
+
+- **What `boost_token()` (`model.py`) does**: a closed-form rank-one edit to
+  *one column* of `model.unembed.W_U` — the boosted token's output
+  embedding — and nothing else: no other token's column, no `b_U`, no
+  earlier layer. (`ln_final` has zero learnable parameters — TransformerLens's
+  default load folds LayerNorm's scale/bias into `unembed` — so `unembed` is
+  genuinely the entire "final readout.") The column moves along
+  `(C + ridge·I)⁻¹ k`, where `k` is the branch point's final-layer state and
+  `C` is the covariance of ordinary contexts, scaled so the target hits
+  `target_prob` there. This is the ROME/MEMIT family SPEC.md's Phase 3
+  names. It is **not** gradient descent anymore — see the next bullet.
+- **Why not gradient descent (don't go back to it without reading this)**:
+  the first version was Adam on `W_U` + `b_U` with a cross-entropy loss. It
+  worked on the one branch point and wrecked everything else: after one
+  "mat" boost, `" mat"` became the top-1 prediction at 82 of 99 unrelated
+  held-out positions, and regenerating from "The cat sat" gave "mat mat mat…".
+  Three compounding causes, all measured: (1) final-layer states at
+  different positions are ~87–93% cosine-similar (a huge shared component —
+  mean state norm 24.8 of a typical 27.7), so any update shaped like one
+  state moves the token almost equally everywhere; (2) Adam nudges every
+  weight by ~`lr` per step regardless of relevance; (3) `b_U` is a global
+  bias, so touching it spills everywhere by definition. Whitening by
+  context covariance fixes (1); editing one column fixes (2) and (3). The
+  same measurement now gives 4/149 flips, and a second unrelated edit
+  ("The capital of France is" → Lyon) gave 0/149.
+- **Preservation context**: `C` comes from `context_bank.py` (30 ordinary
+  sentences, computed once at import into `_BANK_COV`) plus, per call, the
+  neighboring positions of the edited sentence itself — the earlier
+  positions, and the one right after the boosted token (weighted ×5, which
+  measurably helps). This is why boosting "mat" doesn't make the next
+  position say "mat" again. The bank deliberately avoids the demo prompt.
+  A larger bank (2,100 model-sampled states) was tried and did *not* help
+  (+6.65 → +6.44 logit spill) while costing ~95 s to build — don't bother.
+- **Honest limits — worth telling a presenter**: the edit generalizes to
+  contexts the *output layer cannot tell apart* from the edited one. The 4
+  flips are all "…on the ___" contexts (sat/slept/sat down on the) where
+  "mat" is plausible; and "The capital of Germany is" moves +7.2 logit for
+  Lyon, about as much as the edited "France is" context, because those two
+  states barely differ at this layer. Going tighter means editing a deeper
+  layer's MLP (full ROME), a much bigger piece of work. Also: a token
+  boosted to 0.8 then makes *repeats* of itself likelier in later,
+  structurally similar contexts (e.g. "Lyon, and Lyon is": p 0.003 → 0.74)
+  — partly GPT-2's own repetition habit, partly this.
+- **Chaining works**: boosting "mat" and then "." after "mat" gives "The cat
+  sat on the mat." and the first edit survives the second (the second
+  call's neighbors include the first edit's context, so it's preserved).
+  Edits accumulate; `reset_model()` restores `unembed`'s exact pristine
+  `state_dict()` (snapshotted at load; verified bit-for-bit).
+- **Frontend**: `App.tsx`'s `handleBoost` calls `boostToken()` then
+  immediately refetches and calls `tree.ts`'s `replaceChildren` (not a
+  merge) on the boosted node — a stale, no-longer-top-k alternate can't
+  linger showing outdated probabilities. `replaceChildren` also replaced
+  the old inline merge logic in `handleNodeClick`'s branch-expand path,
+  since "no existing children" makes replace behave identically to a plain
+  add — one helper, two call sites, not duplicated logic. Known gap, not
+  solved: a removed stale child's own deeper-explored descendants (if any)
+  become orphaned from the tree.
 
 ## Conventions / decisions already made
 

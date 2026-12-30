@@ -2,13 +2,22 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ReactFlowProvider } from "@xyflow/react";
 
 import "./App.css";
-import { expand, logitLens, tokenize, type LogitLensLayer } from "./api";
+import {
+  boostToken,
+  expand,
+  logitLens,
+  resetSurgery,
+  tokenize,
+  type BoostResult,
+  type LogitLensLayer,
+} from "./api";
 import { EOS_TOKEN_ID } from "./config";
 import { chooseCandidateIndex } from "./decoding";
 import { FlowCanvas } from "./components/FlowCanvas";
 import { LogitLensPanel } from "./components/LogitLensPanel";
 import { ModeToggle } from "./components/ModeToggle";
-import { childId, getPrefixTokenIds, hasChildren } from "./tree";
+import { SurgeryPanel } from "./components/SurgeryPanel";
+import { childId, getPrefixTokenIds, hasChildren, replaceChildren } from "./tree";
 import type { DecodingStrategy, Mode, Status, TokenNode } from "./types";
 
 const DEFAULT_TOP_K = 5;
@@ -64,11 +73,15 @@ function App() {
     };
   }, []);
 
-  // Seam for future paid-tier gating (SPEC.md Phase 3): flip this to a real
-  // entitlement check when Surgery mode's fine-tuning features ship. Every
-  // mode switch already funnels through handleModeChange, so this is the
-  // only line that needs to change.
-  const canAccessSurgeryMode = true;
+  // Seam for future paid-tier gating (SPEC.md Phase 3): a real toggle now,
+  // not a hardcoded bypass — still defaults to true so Surgery mode stays
+  // reachable without real billing/licensing infrastructure, which is
+  // separate, larger, later work (see SPEC.md's "Product architecture for
+  // a paid Surgery mode tier"). Every mode switch already funnels through
+  // handleModeChange, so a real entitlement check only needs to replace
+  // this state's source, not its usage.
+  const [canAccessSurgeryMode, setCanAccessSurgeryMode] = useState(true);
+  const [surgeryStatus, setSurgeryStatus] = useState<string | null>(null);
 
   function handleModeChange(next: Mode) {
     if (next === mode) return;
@@ -82,6 +95,33 @@ function App() {
     // change happens while the screen is black rather than visible under it.
     swapTimerRef.current = setTimeout(() => setMode(next), MODE_SWAP_DELAY_MS);
     endTimerRef.current = setTimeout(() => setTransitioning(false), MODE_TRANSITION_MS);
+  }
+
+  // If access is revoked while already in Surgery mode, fall back to
+  // X-Ray immediately rather than leaving a now-disallowed mode active.
+  useEffect(() => {
+    if (!canAccessSurgeryMode && mode === "surgery") {
+      setMode("xray");
+    }
+  }, [canAccessSurgeryMode, mode]);
+
+  async function handleBoost(targetTokenId: number): Promise<BoostResult> {
+    if (!inspectedNodeId) throw new Error("No node selected to boost");
+    const prefix = getPrefixTokenIds(inspectedNodeId, nodes);
+    const result = await boostToken(prefix, targetTokenId);
+    const candidates = await expand(prefix, topK);
+    setNodes((prev) => replaceChildren(prev, inspectedNodeId, candidates));
+    return result;
+  }
+
+  async function handleReset() {
+    try {
+      setSurgeryStatus(null);
+      await resetSurgery();
+      setSurgeryStatus("Model reset to pristine weights — Generate again to see it.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
   }
 
   const busy = status === "generating" || status === "expanding";
@@ -200,26 +240,7 @@ function App() {
     try {
       const prefix = getPrefixTokenIds(nodeId, nodes);
       const candidates = await expand(prefix, topK);
-
-      setNodes((prev) => {
-        const next = { ...prev };
-        for (const c of candidates) {
-          const id = childId(nodeId, c.token_id);
-          next[id] = {
-            id,
-            token: c.token,
-            token_id: c.token_id,
-            prob: c.prob,
-            logprob: c.logprob,
-            parent_id: nodeId,
-            on_path: false,
-            depth: node.depth + 1,
-            kind: "generated",
-          };
-        }
-        return next;
-      });
-
+      setNodes((prev) => replaceChildren(prev, nodeId, candidates));
       setStatus("idle");
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -298,7 +319,21 @@ function App() {
           onChange={handleModeChange}
           disabled={busy || transitioning}
         />
+        <label className="surgery-gate-toggle" title="Placeholder for future paid-tier licensing">
+          <input
+            type="checkbox"
+            checked={canAccessSurgeryMode}
+            onChange={(e) => setCanAccessSurgeryMode(e.target.checked)}
+          />
+          Surgery access
+        </label>
+        {mode === "surgery" && (
+          <button type="button" className="surgery-reset" onClick={handleReset}>
+            Reset model
+          </button>
+        )}
         {error && <p className="app__error">{error}</p>}
+        {surgeryStatus && <p className="app__status">{surgeryStatus}</p>}
       </header>
 
       <main className="app__canvas">
@@ -316,13 +351,18 @@ function App() {
           />
         </ReactFlowProvider>
         {inspectedNodeId && nodes[inspectedNodeId] && (
-          <LogitLensPanel
-            token={nodes[inspectedNodeId].token}
-            layers={logitLensLayers}
-            loading={logitLensLoading}
-            error={logitLensError}
-            onClose={() => setInspectedNodeId(null)}
-          />
+          <aside className="inspector-panel">
+            <LogitLensPanel
+              token={nodes[inspectedNodeId].token}
+              layers={logitLensLayers}
+              loading={logitLensLoading}
+              error={logitLensError}
+              onClose={() => setInspectedNodeId(null)}
+            />
+            {mode === "surgery" && (
+              <SurgeryPanel token={nodes[inspectedNodeId].token} onBoost={handleBoost} />
+            )}
+          </aside>
         )}
       </main>
       {transitioning && <div className="mode-transition-overlay" />}
